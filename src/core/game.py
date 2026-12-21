@@ -11,6 +11,7 @@ from src.core.fonts import FontManager
 from src.core.states import GameState
 from src.ui.background import SpaceBackground
 from src.ui.button import Button
+from src.ui.menu_ship import MenuShip
 
 
 class Game:
@@ -59,6 +60,7 @@ class Game:
         self.loading_time = 0.0
 
         self.background = SpaceBackground()
+        self.menu_ship = MenuShip()
 
         self.selected_button = 0
 
@@ -279,6 +281,7 @@ class Game:
             GameState.MAIN_MENU,
         ):
             self.background.update(dt)
+            self.menu_ship.update(dt)
 
         if self.state == GameState.LOADING:
             self.loading_time += dt
@@ -397,6 +400,7 @@ class Game:
 
     def draw_menu(self):
         self.background.draw(self.canvas)
+        self.menu_ship.draw(self.canvas)
 
         # Верхняя панель
         pygame.draw.line(
