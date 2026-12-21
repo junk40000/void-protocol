@@ -16,6 +16,7 @@ from src.ui.settings_menu import SettingsMenu
 from src.core.config_manager import ConfigManager
 from src.core.audio import AudioManager
 from src.world.room import Room
+from src.gameplay.combat import Combat
 
 
 class Game:
@@ -79,6 +80,7 @@ class Game:
         self.menu_ship = MenuShip()
 
         self.room = Room(self.fonts)
+        self.combat = Combat(self.room, self.fonts)
 
         self.selected_button = 0
 
@@ -197,7 +199,7 @@ class Game:
         self.audio.play("confirm")
 
         if index == 0:
-            self.change_state(GameState.PLAYING)
+            self.combat.reset(); self.change_state(GameState.PLAYING)
 
         elif index == 1:
             self.show_controls = True
@@ -255,6 +257,9 @@ class Game:
         self.change_state(GameState.MAIN_MENU)
 
     def handle_key(self, key):
+        if self.state == GameState.PLAYING:
+            self.combat.handle_key(key)
+
         """Обработка нажатий клавиш."""
 
         if self.state == GameState.SETTINGS:
@@ -403,6 +408,10 @@ class Game:
 
         elif self.state == GameState.PLAYING:
             self.room.update(dt)
+            self.combat.update(
+                dt,
+                self.mouse_position(pygame.mouse.get_pos()),
+            )
 
         elif self.state == GameState.MAIN_MENU:
             for index, button in enumerate(self.buttons):
@@ -721,6 +730,10 @@ class Game:
         """Отрисовка игрового мира."""
 
         self.room.draw(self.canvas)
+        self.combat.draw(
+            self.canvas,
+            self.mouse_position(pygame.mouse.get_pos()),
+        )
 
     def draw_pause(self):
         self.draw_gameplay()
