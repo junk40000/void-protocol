@@ -1,0 +1,31 @@
+# Automatically detect text files
+* text=auto
+
+# Source code and documentation
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.txt text eol=lf
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+
+# Images
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+
+# Audio
+*.wav binary
+*.ogg binary
+*.mp3 binary
+
+# Fonts
+*.ttf binary
+*.otf binary
+
+# Documentation
+*.pdf binary
+*.pptx binary
