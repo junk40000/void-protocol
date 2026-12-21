@@ -12,6 +12,9 @@ from src.core.states import GameState
 from src.ui.background import SpaceBackground
 from src.ui.button import Button
 from src.ui.menu_ship import MenuShip
+from src.ui.settings_menu import SettingsMenu
+from src.core.config_manager import ConfigManager
+from src.core.audio import AudioManager
 
 
 class Game:
@@ -49,10 +52,22 @@ class Game:
         self.clock = pygame.time.Clock()
         self.fonts = FontManager()
 
+        self.config_manager = ConfigManager()
+        self.config = self.config_manager.load()
+
+        self.audio = AudioManager(
+            self.config["master_volume"]
+        )
+
+        self.settings_menu = SettingsMenu(
+            self.fonts,
+            self.audio,
+        )
+
         self.running = True
         self.fullscreen = False
         self.windowed_size = cfg.RESOLUTION
-        self.show_fps = False
+        self.show_fps = self.config["show_fps"]
         self.show_controls = False
 
         self.state = GameState.LOADING
@@ -65,10 +80,18 @@ class Game:
         self.selected_button = 0
 
         self.buttons = [
-            Button(96, 340, 360, 58, "НАЧАТЬ ИГРУ", 1),
-            Button(96, 410, 360, 58, "УПРАВЛЕНИЕ", 2),
-            Button(96, 480, 360, 58, "ВЫХОД", 3),
+            Button(96, 330, 360, 56, "НАЧАТЬ ИГРУ", 1),
+            Button(96, 396, 360, 56, "УПРАВЛЕНИЕ", 2),
+            Button(96, 462, 360, 56, "НАСТРОЙКИ", 3),
+            Button(96, 528, 360, 56, "ВЫХОД", 4),
         ]
+
+        if self.config["fullscreen"]:
+            self.toggle_fullscreen()
+
+            if not self.fullscreen:
+                self.config["fullscreen"] = False
+                self.config_manager.save(self.config)
 
         self.overlay = pygame.Surface(
             cfg.RESOLUTION,
@@ -168,6 +191,8 @@ class Game:
     def activate_button(self, index):
         """Действия кнопок главного меню."""
 
+        self.audio.play("confirm")
+
         if index == 0:
             self.change_state(GameState.PLAYING)
 
@@ -175,17 +200,75 @@ class Game:
             self.show_controls = True
 
         elif index == 2:
+            self.config["show_fps"] = self.show_fps
+            self.config["fullscreen"] = self.fullscreen
+
+            self.settings_menu.open(self.config)
+            self.change_state(GameState.SETTINGS)
+
+        elif index == 3:
             self.change_state(GameState.EXIT)
+
+    def handle_settings_action(self, action):
+        """Обработка применения и отмены настроек."""
+
+        if action == "cancel":
+            self.change_state(GameState.MAIN_MENU)
+            return
+
+        if action != "apply":
+            return
+
+        values = self.settings_menu.values.copy()
+        old_fullscreen = self.fullscreen
+
+        if values["fullscreen"] != self.fullscreen:
+            self.toggle_fullscreen()
+
+        values["fullscreen"] = self.fullscreen
+
+        if not self.config_manager.save(values):
+            if old_fullscreen != self.fullscreen:
+                self.toggle_fullscreen()
+
+            self.settings_menu.message = (
+                "Ошибка сохранения настроек"
+            )
+
+            return
+
+        self.config = values
+
+        self.show_fps = values["show_fps"]
+
+        self.audio.set_volume(
+            values["master_volume"]
+        )
+
+        self.logger.info(
+            "Пользовательские настройки применены."
+        )
+
+        self.change_state(GameState.MAIN_MENU)
 
     def handle_key(self, key):
         """Обработка нажатий клавиш."""
 
+        if self.state == GameState.SETTINGS:
+            action = self.settings_menu.handle_key(key)
+            self.handle_settings_action(action)
+            return
+
         if key == pygame.K_F11:
             self.toggle_fullscreen()
+            self.config["fullscreen"] = self.fullscreen
+            self.config_manager.save(self.config)
             return
 
         if key == pygame.K_F3:
             self.show_fps = not self.show_fps
+            self.config["show_fps"] = self.show_fps
+            self.config_manager.save(self.config)
             return
 
         if self.state == GameState.LOADING:
@@ -200,11 +283,15 @@ class Game:
                 return
 
             if key in (pygame.K_UP, pygame.K_w):
+                self.audio.play("hover")
+
                 self.selected_button = (
                     self.selected_button - 1
                 ) % len(self.buttons)
 
             elif key in (pygame.K_DOWN, pygame.K_s):
+                self.audio.play("hover")
+
                 self.selected_button = (
                     self.selected_button + 1
                 ) % len(self.buttons)
@@ -240,6 +327,23 @@ class Game:
                 if self.state == GameState.PLAYING:
                     self.change_state(GameState.PAUSED)
 
+            elif (
+                self.state == GameState.SETTINGS
+                and event.type in (
+                    pygame.MOUSEMOTION,
+                    pygame.MOUSEBUTTONDOWN,
+                    pygame.MOUSEBUTTONUP,
+                )
+            ):
+                position = self.mouse_position(event.pos)
+
+                action = self.settings_menu.handle_mouse(
+                    event,
+                    position,
+                )
+
+                self.handle_settings_action(action)
+
             elif event.type == pygame.MOUSEMOTION:
                 if (
                     self.state == GameState.MAIN_MENU
@@ -249,6 +353,9 @@ class Game:
 
                     for index, button in enumerate(self.buttons):
                         if button.contains(position):
+                            if index != self.selected_button:
+                                self.audio.play("hover")
+
                             self.selected_button = index
                             break
 
@@ -279,9 +386,11 @@ class Game:
         if self.state in (
             GameState.LOADING,
             GameState.MAIN_MENU,
+            GameState.SETTINGS,
         ):
-            self.background.update(dt)
-            self.menu_ship.update(dt)
+            if self.config["background_animation"]:
+                self.background.update(dt)
+                self.menu_ship.update(dt)
 
         if self.state == GameState.LOADING:
             self.loading_time += dt
@@ -761,6 +870,10 @@ class Game:
         elif self.state == GameState.MAIN_MENU:
             self.draw_menu()
 
+        elif self.state == GameState.SETTINGS:
+            self.draw_menu()
+            self.settings_menu.draw(self.canvas)
+
         elif self.state == GameState.PLAYING:
             self.draw_gameplay()
 
@@ -799,7 +912,7 @@ class Game:
 
         while self.running:
             dt = min(
-                self.clock.tick(cfg.FPS) / 1000.0,
+                self.clock.tick(self.config["fps_limit"]) / 1000.0,
                 cfg.MAX_DELTA_TIME,
             )
 
