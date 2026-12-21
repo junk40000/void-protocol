@@ -15,6 +15,7 @@ from src.ui.menu_ship import MenuShip
 from src.ui.settings_menu import SettingsMenu
 from src.core.config_manager import ConfigManager
 from src.core.audio import AudioManager
+from src.world.room import Room
 
 
 class Game:
@@ -76,6 +77,8 @@ class Game:
 
         self.background = SpaceBackground()
         self.menu_ship = MenuShip()
+
+        self.room = Room(self.fonts)
 
         self.selected_button = 0
 
@@ -398,6 +401,9 @@ class Game:
             if self.loading_time >= 2.4:
                 self.change_state(GameState.MAIN_MENU)
 
+        elif self.state == GameState.PLAYING:
+            self.room.update(dt)
+
         elif self.state == GameState.MAIN_MENU:
             for index, button in enumerate(self.buttons):
                 button.update(
@@ -712,105 +718,9 @@ class Game:
         )
 
     def draw_gameplay(self):
-        """Временная сцена для проверки игрового ядра."""
+        """Отрисовка игрового мира."""
 
-        self.canvas.fill((8, 13, 23))
-
-        room = pygame.Rect(115, 112, 1050, 496)
-
-        pygame.draw.rect(
-            self.canvas,
-            (24, 35, 48),
-            room,
-            border_radius=8,
-        )
-
-        # Сетка металлического пола
-        for x in range(room.left, room.right, 50):
-            pygame.draw.line(
-                self.canvas,
-                (31, 45, 59),
-                (x, room.top),
-                (x, room.bottom),
-            )
-
-        for y in range(room.top, room.bottom, 50):
-            pygame.draw.line(
-                self.canvas,
-                (31, 45, 59),
-                (room.left, y),
-                (room.right, y),
-            )
-
-        pygame.draw.rect(
-            self.canvas,
-            (53, 77, 98),
-            room,
-            9,
-            border_radius=8,
-        )
-
-        for x in (165, 450, 735, 1020):
-            pygame.draw.rect(
-                self.canvas,
-                cfg.CYAN_DARK,
-                (x, room.top + 3, 80, 4),
-            )
-
-            pygame.draw.rect(
-                self.canvas,
-                cfg.CYAN_DARK,
-                (x, room.bottom - 7, 80, 4),
-            )
-
-        self.text(
-            "ПАЛУБА 01",
-            22,
-            cfg.WHITE,
-            115,
-            43,
-            bold=True,
-        )
-
-        self.text(
-            "ЖИЛОЙ СЕКТОР",
-            15,
-            cfg.GRAY,
-            116,
-            75,
-            mono=True,
-        )
-
-        self.draw_logo(640, 292, 1.6)
-
-        self.text(
-            "ИГРОВОЕ ЯДРО АКТИВНО",
-            25,
-            cfg.WHITE,
-            640,
-            366,
-            bold=True,
-            center=True,
-        )
-
-        self.text(
-            "Тестовая сцена  /  Персонаж ещё не добавлен",
-            16,
-            cfg.GRAY,
-            640,
-            413,
-            center=True,
-        )
-
-        self.text(
-            "ESC  —  ПАУЗА",
-            15,
-            cfg.CYAN,
-            640,
-            659,
-            center=True,
-            mono=True,
-        )
+        self.room.draw(self.canvas)
 
     def draw_pause(self):
         self.draw_gameplay()
