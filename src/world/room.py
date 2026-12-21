@@ -8,6 +8,7 @@ import pygame
 from src.core import settings as cfg
 from src.core.textures import TextureManager
 from src.ui.background import create_glow
+from src.world.props import RoomProps
 
 
 class Room:
@@ -85,6 +86,8 @@ class Room:
         self._build_shadows()
         self._build_lighting()
         self._create_dust()
+
+        self.props = RoomProps(self.textures)
 
     def _build_floor(self):
         """Создаёт плиточное покрытие помещения."""
@@ -422,6 +425,7 @@ class Room:
 
     def update(self, dt):
         self.time += dt
+        self.props.update(dt)
 
         for particle in self.dust:
             particle[1] -= particle[2] * dt
@@ -492,6 +496,9 @@ class Room:
             ),
             (624, 22, 32, 4),
         )
+
+        # Оборудование криогенного отсека.
+        self.props.draw(surface)
 
         # Мелкие плавающие частицы.
         for x, y, speed, phase in self.dust:
